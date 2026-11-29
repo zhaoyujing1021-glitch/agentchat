@@ -10,26 +10,37 @@ public class Result<T> {
 
   public static <T> Result<T> ok() {
     Result<T> result = new Result<>();
-    result.setCode(ResultCode.success.getCode());
-    result.setMsg(ResultCode.success.getMsg());
+    result.setCode(ResultCode.SUCCESS.getCode());
+    result.setMsg(ResultCode.SUCCESS.getMsg());
     return result;
   }
-  // 方法重载
+
   public static <T> Result<T> ok(T data) {
     Result<T> result = ok();
     result.setData(data);
     return result;
   }
+
   public static <T> Result<T> error() {
+    return error(ResultCode.ERROR);
+  }
+
+  public static <T> Result<T> error(ResultCode resultCode) {
     Result<T> result = new Result<>();
-    result.setCode(ResultCode.error.getCode());
-    result.setMsg(ResultCode.error.getMsg());
+    result.setCode(resultCode.getCode());
+    result.setMsg(resultCode.getMsg());
     return result;
   }
-  public static <T> Result<T> error(String code, String msg, T data) {
+
+  public static <T> Result<T> error(String code, String msg) {
     Result<T> result = new Result<>();
     result.setCode(code);
     result.setMsg(msg);
+    return result;
+  }
+
+  public static <T> Result<T> error(String code, String msg, T data) {
+    Result<T> result = error(code, msg);
     result.setData(data);
     return result;
   }
