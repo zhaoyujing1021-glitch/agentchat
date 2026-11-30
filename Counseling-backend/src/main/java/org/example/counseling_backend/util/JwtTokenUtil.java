@@ -5,9 +5,10 @@ import com.auth0.jwt.algorithms.Algorithm;
 import org.example.counseling_backend.config.JwtConfig;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
+import org.springframework.stereotype.Component;
 
 import java.util.Date;
-
+@Component 
 public class JwtTokenUtil implements ApplicationContextAware {
   private static final String ISSUER = "mental-health-assistant";
 
@@ -22,7 +23,7 @@ public class JwtTokenUtil implements ApplicationContextAware {
     return applicationContext.getBean(JwtConfig.class);
   }
 
-  public static String generateToken(String userId, String username, Integer roleType) {
+  public static String generateToken(Long userId, String username, Integer roleType) {
     try {
       JwtConfig jwtConfig = getJwtConfig();
       Algorithm algorithm = Algorithm.HMAC256(jwtConfig.getSecret());

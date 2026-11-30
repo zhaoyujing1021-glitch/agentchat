@@ -6,9 +6,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.counseling_backend.DTO.command.UserLoginCommandDTO;
 import org.example.counseling_backend.DTO.response.UserLoginResponseDTO;
 import org.example.counseling_backend.common.Result;
+import org.example.counseling_backend.common.service.convert.UserConvert;
 import org.example.counseling_backend.entity.User;
 import org.example.counseling_backend.exception.BusinessException;
 import org.example.counseling_backend.mapper.UserMapper;
+import org.example.counseling_backend.util.JwtTokenUtil;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -20,7 +22,7 @@ public class UserService {
   private UserMapper userMapper;
   private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-  public Result<UserLoginResponseDTO> login(UserLoginCommandDTO commandDTO) {
+  public UserLoginResponseDTO login(UserLoginCommandDTO commandDTO) {
     // 构建查询条件
     LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
     queryWrapper.eq(User::getUsername, commandDTO.getUsername())
@@ -44,7 +46,10 @@ public class UserService {
     if (!user.isActive()) {
       throw new BusinessException("用户已被禁用，请联系管理员");
     }
-    // 验证密码
-    return null;
+
+    String token = JwtTokenUtil.generateToken(user.getId(), user.getUsername(), user.getUserType());
+    System.out.println(token);
+    UserLoginResponseDTO.UserDetailResponseDTO userInfo = UserConvert.entityToDetailResponse(user);
+    return UserConvert.buildLoginResponse(token, userInfo);
   }
 }
