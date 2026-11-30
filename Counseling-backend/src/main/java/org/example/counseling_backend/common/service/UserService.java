@@ -9,6 +9,7 @@ import org.example.counseling_backend.common.Result;
 import org.example.counseling_backend.entity.User;
 import org.example.counseling_backend.exception.BusinessException;
 import org.example.counseling_backend.mapper.UserMapper;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -17,6 +18,7 @@ import org.springframework.util.StringUtils;
 public class UserService {
   @Resource
   private UserMapper userMapper;
+  private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
   public Result<UserLoginResponseDTO> login(UserLoginCommandDTO commandDTO) {
     // 构建查询条件
@@ -31,6 +33,16 @@ public class UserService {
     // 判断用户是否存在
     if (user == null) {
       throw new BusinessException("用户不存在");
+    }
+    // 验证密码
+    String inputPassword = commandDTO.getPassword().trim();
+    if (!passwordEncoder.matches(inputPassword, user.getPassword())) {
+      throw new BusinessException("密码错误");
+    }
+
+    // 检查用户的状态
+    if (!user.isActive()) {
+      throw new BusinessException("用户已被禁用，请联系管理员");
     }
     // 验证密码
     return null;

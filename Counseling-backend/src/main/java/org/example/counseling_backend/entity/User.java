@@ -1,4 +1,5 @@
 package org.example.counseling_backend.entity;
+import org.example.counseling_backend.enumClass.UserStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -82,12 +83,12 @@ public class User {
     //     return UserType.USER.getCode().equals(this.userType);
     // }
 
-    // /**
-    //  * 是否为正常状态
-    //  */
-    // public boolean isActive() {
-    //     return UserStatus.NORMAL.getCode().equals(this.status);
-    // }
+    /**
+     * 是否为正常状态
+     */
+    public boolean isActive() {
+        return UserStatus.NORMAL.getCode().equals(this.status);
+    }
 
     // /**
     //  * 是否被禁用
