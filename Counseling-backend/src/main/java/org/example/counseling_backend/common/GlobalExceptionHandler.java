@@ -1,5 +1,6 @@
 package org.example.counseling_backend.common;
 
+import org.example.counseling_backend.exception.BusinessException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -17,5 +18,15 @@ public class GlobalExceptionHandler {
         .map(FieldError::getDefaultMessage)
         .collect(Collectors.joining(", "));
     return Result.error(ResultCode.PARAM_ERROR.getCode(), ResultCode.PARAM_ERROR.getMsg(), message);
+  }
+
+  // 处理业务异常
+  @ExceptionHandler(BusinessException.class)
+  public Result<?> handleBusinessException(BusinessException e) {
+    // 如果异常携带额外的数据
+    if (e.getData() != null) {
+      return Result.error(e.getCode(), e.getMessage(), e.getData());
+    }
+    return Result.error(e.getCode(), e.getMessage(), null);
   }
 }
