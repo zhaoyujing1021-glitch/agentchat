@@ -1,8 +1,11 @@
 package org.example.counseling_backend.common.service.convert;
 
+import java.time.LocalDateTime;
+
+import org.example.counseling_backend.DTO.command.UserRegisterCommandDTO;
 import org.example.counseling_backend.DTO.response.UserLoginResponseDTO;
 import org.example.counseling_backend.entity.User;
-
+import org.example.counseling_backend.enumClass.UserStatus;
 public class UserConvert {
   /**
    * User实体转换为详情响应DTO
@@ -44,6 +47,22 @@ public class UserConvert {
         .userInfo(userInfo)
         .token(token)
         .roleType(userInfo.getUserType().toString())
+        .build();
+  }
+
+  public static User registerCommandToEntity(UserRegisterCommandDTO commandDTO, String encodedPassword) {
+    return User.builder()
+        .username(commandDTO.getUsername())
+        .email(commandDTO.getEmail())
+        .password(encodedPassword)
+        .nickname(commandDTO.getNickname())
+        .phone(commandDTO.getPhone())
+        .gender(commandDTO.getGender())
+        .birthday(commandDTO.getBirthday())
+        .userType(commandDTO.getUserType())
+        .status(UserStatus.NORMAL.getCode())
+        .createdAt(LocalDateTime.now())
+        .updatedAt(LocalDateTime.now())
         .build();
   }
 

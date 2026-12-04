@@ -1,12 +1,13 @@
 package org.example.counseling_backend.DTO.command;
 
+import java.time.LocalDate;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
-
 @Data
 public class UserRegisterCommandDTO {
     @NotBlank(message = "用户名不能为空")
@@ -36,4 +37,5 @@ public class UserRegisterCommandDTO {
     private Integer gender;
 
     private Integer userType = 1;
+    private LocalDate birthday;
 }
