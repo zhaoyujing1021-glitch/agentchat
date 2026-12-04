@@ -54,6 +54,28 @@ public class UserService {
     return UserConvert.buildLoginResponse(token, userInfo);
   }
 
+  /**
+   * 获取当前登录用户信息
+   *
+   * @param userId 从 JWT 中解析出的用户 ID
+   * @param token  当前请求携带的 token（原样返回给前端）
+   * @return 与登录接口一致的响应结构
+   */
+  public UserLoginResponseDTO getCurrentUser(Long userId, String token) {
+    if (userId == null) {
+      throw new BusinessException("未获取到当前登录用户，请重新登录");
+    }
+    User user = userMapper.selectById(userId);
+    if (user == null) {
+      throw new BusinessException("用户不存在");
+    }
+    if (!user.isActive()) {
+      throw new BusinessException("用户已被禁用，请联系管理员");
+    }
+    UserLoginResponseDTO.UserDetailResponseDTO userInfo = UserConvert.entityToDetailResponse(user);
+    return UserConvert.buildLoginResponse(token, userInfo);
+  }
+
   public UserLoginResponseDTO.UserDetailResponseDTO register(UserRegisterCommandDTO commandDTO) {
     System.out.println(JSONUtil.parseObj(commandDTO));
     // 验证密码是否一致
