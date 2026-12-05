@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Collections;
 
 import org.example.counseling_backend.common.ResultCode;
+import org.example.counseling_backend.common.service.UserService;
 import org.example.counseling_backend.config.SecurityConfig;
 import org.example.counseling_backend.exception.BusinessException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -14,12 +15,16 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.auth0.jwt.interfaces.DecodedJWT;
 
+import jakarta.annotation.Resource;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 public class JwtAuthticationFilter extends OncePerRequestFilter {
+    @Resource
+    private UserService userService;
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String requestUri = request.getRequestURI();
@@ -52,9 +57,9 @@ public class JwtAuthticationFilter extends OncePerRequestFilter {
             }
 
             // 3. 认证通过，写入 Spring Security 上下文，
-            //    这样后续 anyRequest().authenticated() 才会放行，控制器也能拿到当前用户
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList());
+            // 这样后续 anyRequest().authenticated() 才会放行，控制器也能拿到当前用户
+            UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(userId, null,
+                    Collections.emptyList());
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(authentication);
         } catch (BusinessException e) {
