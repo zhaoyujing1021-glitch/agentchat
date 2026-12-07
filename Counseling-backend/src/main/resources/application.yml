@@ -1,8 +1,32 @@
 spring:
+  # 从本地私密文件读取敏感配置（API Key 等）
+  # application-secret.yml 已被 .gitignore 忽略，不会上传到 GitHub
+  # 首次使用请复制 application-secret.yml.example 为 application-secret.yml 并填入 Key
+  # optional: 表示文件不存在时项目依然可以启动（例如刚 clone 下来还没配置）
+  config:
+    import: optional:classpath:application-secret.yml
+
   datasource:
     url: jdbc:mysql://localhost:3306/mental_health_assistant?useSSL=false&serverTimezone=UTC
     username: root
     password: 123456
+
+  # AI 配置（非敏感部分；api-key 放在 application-secret.yml 中，不要写在这里）
+  # 注意：base-url、model、api-key 必须来自同一家服务商
+  #   DeepSeek 官方（当前使用）：https://api.deepseek.com + 模型 deepseek-chat / deepseek-reasoner
+  #   SiliconFlow（硅基流动）：  https://api.siliconflow.cn + 模型如 deepseek-ai/DeepSeek-V3
+  # 这里直接写死字面量，不再使用 ${AI_BASE_URL:...} 占位符，
+  # 避免环境变量/启动参数把地址又改回 siliconflow。
+  ai:
+    openai:
+      base-url: https://api.deepseek.com
+      chat:
+        # 默认 /v1/chat/completions，无需配置；如需改路径请写在这一层（不是 options 下）
+        options:
+          model: deepseek-chat
+          temperature: 0.7
+          tool-calling:
+            enabled: true
 
 # 服务器配置
 server:
