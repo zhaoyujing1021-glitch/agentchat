@@ -55,6 +55,11 @@ const isComp = (comp) => {
 
 const formRef = ref(null)
 
+// 点击「検索」时把当前表单值抛给父组件（此前该方法缺失，筛选按钮实际不可用）
+const handleSearch = () => {
+    emit('search', { ...formData })
+}
+
 const handleReset = () => {
 
     if (formRef.value) {
@@ -68,5 +73,7 @@ const handleReset = () => {
 
 
     emit('reset')
+    // 重置后按空条件重新查询，避免列表停留在上一次的筛选结果
+    emit('search', { ...formData })
 }
 </script>

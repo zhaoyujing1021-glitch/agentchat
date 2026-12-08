@@ -27,6 +27,10 @@ public class JwtAuthticationFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        // 浏览器 CORS 预检请求不携带 token，直接放行，交给 Spring Security 的 CorsFilter 处理
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            return true;
+        }
         String requestUri = request.getRequestURI();
         // 检查是否为公开路径
         return SecurityConfig.isPublicPATH(requestUri);

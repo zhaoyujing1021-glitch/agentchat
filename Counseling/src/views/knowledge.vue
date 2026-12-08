@@ -24,7 +24,7 @@
                         <el-icon>
                             <timer />
                         </el-icon>
-                        <span>{{ categoryMap[scope.row.categoryId] }}</span>
+                        <span>{{ scope.row.categoryName || categoryMap[scope.row.categoryId] }}</span>
                     </div>
                 </template>
             </el-table-column>
@@ -63,13 +63,13 @@ const formItem = [
     {
         comp: 'select', prop: 'status', label: '状态', placeholder: '请输入文章内容', options: [{
             label: '草稿',
-            value: '0'
+            value: 0
         }, {
             label: '已发布',
-            value: '1'
+            value: 1
         }, {
             label: '已下线',
-            value: '2'
+            value: 2
         }]
     }
 ]
@@ -88,14 +88,16 @@ const pagination = reactive({
 const handleSearch = async (formData) => {
     console.log(formData, '查询参数')
 
+    // 统一分页参数：后端 MyBatis-Plus 接收 current / size
     const params = {
-        ...pagination,
-        ...formData
+        current: pagination.currentPage,
+        size: pagination.size,
+        ...(formData || {})
     }
 
     const { records, total } = await articlePage(params)
-    tableData.value = records
-    pagination.total = total // 顺便补上总条数更新，防止分页不生效
+    tableData.value = records || []
+    pagination.total = total || 0 // 顺便补上总条数更新，防止分页不生效
 }
 
 // 分类映射 (id -> name)

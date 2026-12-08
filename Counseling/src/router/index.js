@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import BackendLayout from '@/components/BackendLayout.vue'
 import AuthLayout from '@/components/AuthLayout.vue'
 import FrontendLayout from '@/components/FrontendLayout.vue'
+import { getCurrentUser } from '@/api/admin'
 
 //アクセス バックエンド
 const backendRoutes = [
@@ -101,41 +102,67 @@ const router = createRouter({
 
 
 // 路由前置守卫
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const token = localStorage.getItem('token')
 
-  if (token) {
-    try {
-      const userInfoStr = localStorage.getItem('userInfo')
-      const userInfo = userInfoStr ? JSON.parse(userInfoStr) : null
-
-      if (userInfo && userInfo.userType == 2) {
-        if (to.path.startsWith('/back')) {
-          next()
-        } else {
-          next('/back/dashboard')
-        }
-      } else if (userInfo.userType == 1) {
-        // 用户端账号只能访问前台路由
-        if (to.path.startsWith('/back') || to.path.startsWith('/auth')) {
-          next('/')
-        } else {
-          next()
-        }
-
-      }
-    } catch (e) {
-      // 解析 JSON 失败说明缓存脏了，清除并跳回登录
-      localStorage.clear()
-      next('/auth/login')
-    }
-  } else {
+  // 无 token：后台路由强制去登录，其余放行
+  if (!token) {
     if (to.path.startsWith('/back')) {
-      // 如果是访问后台页面，那么跳转到登录页
       next('/auth/login')
     } else {
       next()
     }
+    return
+  }
+
+  // 读取本地缓存的用户信息
+  let userInfo = null
+  try {
+    const userInfoStr = localStorage.getItem('userInfo')
+    userInfo = userInfoStr ? JSON.parse(userInfoStr) : null
+  } catch (e) {
+    // 缓存脏了，清掉后会走下面的补拉逻辑
+    localStorage.removeItem('userInfo')
+    userInfo = null
+  }
+
+  // 有 token 但 userInfo 丢失（清缓存、换标签页等）：调用 /user/current 校验 token 并补齐
+  if (!userInfo) {
+    try {
+      const data = await getCurrentUser()
+      if (!data || !data.userInfo) {
+        throw new Error('无法获取当前用户信息')
+      }
+      userInfo = data.userInfo
+      localStorage.setItem('userInfo', JSON.stringify(userInfo))
+      if (data.token) {
+        localStorage.setItem('token', data.token)
+      }
+    } catch (e) {
+      // token 失效或后端异常：清理登录态回登录页
+      localStorage.removeItem('token')
+      localStorage.removeItem('userInfo')
+      next('/auth/login')
+      return
+    }
+  }
+
+  if (userInfo.userType == 2) {
+    // 管理员：只允许访问后台
+    if (to.path.startsWith('/back')) {
+      next()
+    } else {
+      next('/back/dashboard')
+    }
+  } else if (userInfo.userType == 1) {
+    // 普通用户：不能访问后台与登录/注册页
+    if (to.path.startsWith('/back') || to.path.startsWith('/auth')) {
+      next('/')
+    } else {
+      next()
+    }
+  } else {
+    next()
   }
 })
 

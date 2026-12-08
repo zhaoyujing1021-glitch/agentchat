@@ -2,24 +2,34 @@ package org.example.counseling_backend.AiService;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 import org.example.counseling_backend.DTO.command.ConsultationSessionCreateDTO;
 import org.example.counseling_backend.DTO.response.ConsultationMessageResponseDTO;
+import org.example.counseling_backend.DTO.response.EmotionAnalysisDTO;
 import org.example.counseling_backend.common.service.ConsultationMessageService;
 import org.example.counseling_backend.common.service.ConsultationSessionService;
 import org.example.counseling_backend.entity.ConsultationSession;
 import org.example.counseling_backend.exception.BusinessException;
+import org.example.counseling_backend.mapper.ConsultationSessionMapper;
+import org.example.counseling_backend.util.SessionIdUtil;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+
+import cn.hutool.json.JSONUtil;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.FluxSink;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 @Slf4j
 @Service
@@ -40,6 +50,12 @@ public class PsychologicalSupportService {
   // 当前使用的模型名称，落库时写入 consultation_message.ai_model
   @Value("${spring.ai.openai.chat.options.model:unknown}")
   private String aiModelName;
+
+  @Autowired
+  private ConsultationSessionMapper consultationSessionMapper;
+
+  @Autowired
+  private EmotionAnalysisService emotionAnalysisService;
 
   /**
    * ChatClient 由 Spring AI 自动配置的 Builder 构建：
@@ -162,21 +178,58 @@ StringBuilder fullResponse = new StringBuilder();
   }
 
   /**
-   * 把前端的 session_12 解析成数据库主键 12。
+   * 流式对话结束后，生成最新的情绪分析并落库。
+   * <p>
+   * 返回的 Mono 只有在校验、调用模型、写库全部完成后才 complete。
+   * Controller 用 {@code concatWith} 把它排在 done 事件之前，
+   * 从而保证前端收到 done 后立刻请求 /emotion 时读到的一定是最新结果。
+   * </p>
+   */
+  public Mono<Void> analyzeSessionEmotion(String rawSessionId) {
+    Long sessionId = SessionIdUtil.extract(rawSessionId);
+    if (sessionId == null) {
+      return Mono.empty();
+    }
+    // ChatClient.call() 是阻塞调用，必须切到弹性线程池，避免阻塞 Netty/Tomcat 事件线程
+    return Mono.fromRunnable(() -> persistSessionEmotion(sessionId))
+        .subscribeOn(Schedulers.boundedElastic())
+        .onErrorResume(e -> {
+          // 分析失败不能影响已经完成的对话，也不能阻塞 done 事件
+          log.warn("会话情绪分析失败, sessionId={}, 原因={}", sessionId, e.getMessage());
+          return Mono.empty();
+        })
+        .then();
+  }
+
+  /**
+   * 取该会话全部消息（正序）交给大模型分析，并更新 last_emotion_analysis。
+   */
+  private void persistSessionEmotion(Long sessionId) {
+    List<ConsultationMessageResponseDTO> messages = consultationMessageService.listBySessionIdAsc(sessionId);
+    if (messages == null || messages.isEmpty()) {
+      return;
+    }
+    EmotionAnalysisDTO analysis = emotionAnalysisService.analyzeConversation(messages);
+
+    consultationSessionMapper.update(null, new LambdaUpdateWrapper<ConsultationSession>()
+        .eq(ConsultationSession::getId, sessionId)
+        .set(ConsultationSession::getLastEmotionAnalysis, JSONUtil.toJsonStr(analysis))
+        .set(ConsultationSession::getLastEmotionUpdatedAt, LocalDateTime.now()));
+
+    log.info("会话情绪分析已落库, sessionId={}, emotion={}, score={}, risk={}",
+        sessionId, analysis.getPrimaryEmotion(), analysis.getEmotionScore(), analysis.getRiskLevel());
+  }
+
+  /**
+   * 把前端的 session_12 / 12 解析成数据库主键 12。
+   * <p>
+   * 具体解析规则统一收敛到 {@link org.example.counseling_backend.util.SessionIdUtil}，
+   * 避免各接口对 ID 格式的要求不一致。
+   * </p>
    *
    * @return 解析失败返回 null
    */
   public Long extractSessionId(String sessionId) {
-    if (sessionId != null && sessionId.startsWith(SESSION_ID_PREFIX)) {
-      String idStr = sessionId.substring(SESSION_ID_PREFIX.length());
-      try {
-        return Long.parseLong(idStr);
-      } catch (NumberFormatException e) {
-        // 形如 session_abc 的非法 ID
-        return null;
-      }
-    }
-
-    return null;
+    return SessionIdUtil.extract(sessionId);
   }
 }

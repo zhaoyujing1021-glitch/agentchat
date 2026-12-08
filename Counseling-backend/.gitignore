@@ -37,9 +37,10 @@ build/
 application-secret.yml
 src/main/resources/application-secret.yml
 config/application-secret.yml
-# 环境变量文件
+# 环境变量文件（可能含密钥，禁止提交）
 .env
-*.env
+.env.*
 # 但模板文件要保留（可以被提交，供他人复制参考）
+!.env.example
 !application-secret.yml.example
 !src/main/resources/application-secret.yml.example

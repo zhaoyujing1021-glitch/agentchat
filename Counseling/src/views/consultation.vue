@@ -72,7 +72,7 @@
               <div class="session-title">
                 <span>{{ session.sessionTitle }}</span>
                 <div class="session-meta">
-                  <span class="session-time">{{ session.startedAt }}</span>
+                  <span class="session-time">{{ formatDateTime(session.lastMessageTime || session.startedAt) }}</span>
                 </div>
                 <div class="session-preview">
                   {{ session.lastMessageContent }}
@@ -160,7 +160,7 @@
                 :is-ai-message="true" />
               <p v-else-if="msg.content" v-html="formatMessageContent(msg.content)"></p>
             </div>
-            <div class="message-time">{{ msg.senderType === 2 && isAiTyping ? '正在输入中...' : msg.createdAt }}</div>
+            <div class="message-time">{{ msg.senderType === 2 && isAiTyping ? '正在输入中...' : formatDateTime(msg.createdAt) }}</div>
           </div>
         </div>
       </div>
@@ -191,6 +191,7 @@ import { Plus } from '@element-plus/icons-vue'
 import { startSession, getSessionList, deleteSession, getSessionDetail, getSessionEmotion } from '@/api/frontend'
 import { ElMessage } from 'element-plus'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
+import { formatDateTime } from '@/utils/format'
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 
 const iconUrl = new URL('@/assets/images/robot-fill.png', import.meta.url).href
@@ -225,21 +226,28 @@ const userMessage = ref('')
 const isAiTyping = ref(false)
 
 // 情绪花园
-const currentEmotion = ref({
+// 后端无分析数据时也会返回同样结构的默认值，这里再兜一层，保证渲染不报错
+const defaultEmotion = {
   primaryEmotion: '中性',
   emotionScore: 50,
   isNegative: false,
   riskLevel: 0,
   suggestion: '情绪状态平稳',
+  riskDescription: '',
+  keywords: [],
   improvementSuggestions: []
-})
+}
+const currentEmotion = ref({ ...defaultEmotion })
 const loadSessionEmotion = (sessionId) => {
-  // 确保sessionID格式正确
-  const id = sessionId.toString().startsWith('session_') ? sessionId : `session_${sessionId}`
+  // 后端同时兼容 29 与 session_29，这里统一带上前缀，语义更清晰
+  const id = String(sessionId).startsWith('session_') ? sessionId : `session_${sessionId}`
 
   getSessionEmotion(id).then(res => {
-    console.log(res)
-    currentEmotion.value = res
+    currentEmotion.value = {
+      ...defaultEmotion,
+      ...(res || {}),
+      improvementSuggestions: Array.isArray(res?.improvementSuggestions) ? res.improvementSuggestions : []
+    }
   })
 }
 
@@ -350,101 +358,141 @@ const startAIResponse = (sessionId, userMessage) => {
 
   isAiTyping.value = true
 
-  const aiMessage = {
+  messages.value.push({
     id: `ai_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
     senderType: 2,
     content: '',
+    isError: false,
     createAt: new Date().toISOString()
-  }
-  messages.value.push(aiMessage)
+  })
+  // 取数组中的响应式代理，直接改原始对象不会触发视图更新
+  const aiMessage = messages.value[messages.value.length - 1]
 
-  // 调用流式接口
+  // 本轮流式请求只结算一次（done / error / close 三选一）
+  let settled = false
+  const settle = (withEmotion) => {
+    if (settled) return
+    settled = true
+    isAiTyping.value = false
+    const sid = currentSession.value && currentSession.value.sessionId
+    if (withEmotion && sid && !String(sid).startsWith('temp_')) {
+      loadSessionEmotion(sid)
+    }
+  }
+
+  // 错误处理：标记当前 AI 气泡为错误态，并复位输入框
+  const handleStreamError = (message) => {
+    // 已经正常收到 done 时，忽略连接收尾阶段可能出现的网络错误
+    if (settled) return
+    const content = message || 'AI回复失败，请重试'
+    if (!aiMessage.content) {
+      aiMessage.content = content
+      aiMessage.isError = true
+    }
+    ElMessage.error(content)
+    settle(false)
+  }
+
   const ctrl = new AbortController() // 用来中止fetch请求
   fetchEventSource('/api/psychological-chat/stream', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Token': localStorage.getItem('token'),
-      'Accept': 'text/event-stream'
+      Token: localStorage.getItem('token') || '',
+      Accept: 'text/event-stream'
     },
     body: JSON.stringify({
       sessionId,
       userMessage
     }),
     signal: ctrl.signal,
+    // 页面切到后台时保持连接（库默认会暂停读取事件）
+    openWhenHidden: true,
     onopen: (response) => {
-      console.log(response)
-      if (response.headers.get('Content-Type') !== 'text/event-stream') {
-        ElMessage.error('服务器返回非流式数据')
+      // 非 2xx 主动抛错 -> 触发 onerror -> 复位 isAiTyping，避免输入框永久禁用
+      if (!response.ok) {
+        throw new Error(`AI 流式接口返回异常状态：${response.status}`)
+      }
+      const contentType = response.headers.get('Content-Type') || ''
+      if (!contentType.includes('text/event-stream')) {
+        throw new Error('服务器返回非流式数据')
       }
     },
     onmessage: (event) => {
-      const raw = event.data.trim()
-      if (!raw) return
       const eventName = event.event
-      // 当前会话的AI消息
-      const aiMessage = messages.value[messages.value.length - 1]
+      const raw = (event.data || '').trim()
 
+      // 1. 正常结束：后端补发的 done 事件（data 可能为空，必须先判断事件名再判空）
       if (eventName === 'done') {
-        isAiTyping.value = false
-        ctrl.abort()
-        //进行情绪分析
-        loadSessionEmotion(currentSession.value.sessionId)
+        settle(true)
         return
       }
-      const payload = JSON.parse(raw)
-      const ok = String(payload.code) === '200'
-      if (ok && payload.data && payload.data.content) {
-        aiMessage.content += payload.data.content
-      } else if (!ok) {
-        // 错误回复的显示
-        handleError(payload.message || 'AI回复失败')
+
+      // 2. 异常事件：data 为 {"code":"...","msg":"..."}
+      if (eventName === 'error') {
+        let msg = 'AI回复失败，请重试'
+        if (raw) {
+          try {
+            msg = JSON.parse(raw).msg || msg
+          } catch (e) {
+            msg = raw
+          }
+        }
+        handleStreamError(msg)
+        return
+      }
+
+      if (!raw) return
+
+      // 3. 文本增量：{"code":"200","data":{"content":"..."}}
+      let payload
+      try {
+        payload = JSON.parse(raw)
+      } catch (e) {
+        console.error('无法解析 SSE 数据：', raw)
+        return
+      }
+
+      if (String(payload.code) === '200') {
+        const content = payload.data && payload.data.content
+        if (content) {
+          aiMessage.content += content
+        }
+      } else {
+        handleStreamError(payload.msg || 'AI回复失败，请重试')
       }
     },
     onerror: (err) => {
-      handleError(err || 'AI回复失败')
+      handleStreamError(err && err.message)
+      // 抛出以阻止 fetch-event-source 的自动重连（默认会每 1s 重试）
       throw err
     },
     onclose: () => {
-      // 开始情绪分析
-      loadSessionEmotion(currentSession.value.sessionId)
+      // 后端正常关闭连接时的兜底：确保加载态复位、情绪刷新只执行一次
+      settle(true)
     }
   })
 }
 
-// 错误处理函数
-const handleError = (error) => {
-  // 当前会话的AI消息
-  const aiMessage = messages.value[messages.value.length - 1]
-  if (aiMessage) {
-    aiMessage.content = 'AI回复失败，请重试'
-  }
-  isAiTyping.value = false
-  ElMessage.error('AI回复失败，请重试')
-}
-
 const getSessionPage = () => {
   getSessionList({
-    pageNum: 1,
-    pageSize: 10
+    current: 1,
+    size: 10
   }).then(res => {
-    console.log(res)
-    sessionList.value = res.records
+    sessionList.value = res.records || []
   })
 }
 
 // 获取会话数据
 const handleSessionClick = (session) => {
-  console.log(session, 'session')
-  // 点击会话时，获取会话详情
+  // 点击会话时，获取会话详情（后端兼容数字 ID 与 session_ 前缀）
   getSessionDetail(session.id).then(res => {
-    console.log(res)
-    messages.value = res
+    messages.value = res || []
   })
   loadSessionEmotion(session.id)
   // 更新当前会话对象数据
   const sessionData = {
-    sessionId: "session_" + session.id,
+    sessionId: session.sessionId || `session_${session.id}`,
     status: 'ACTIVE',
     sessionTitle: session.sessionTitle
   }

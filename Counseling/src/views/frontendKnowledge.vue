@@ -74,6 +74,7 @@ import { dayjs, ElMessage } from 'element-plus'
 import { ref, reactive, onMounted } from 'vue'
 import { addEmotionDiary, getKnowledgeList } from '@/api/frontend'
 import { useRouter } from 'vue-router'
+import { fileBaseUrl } from '@/config/index.js'
 
 const router = useRouter()
 // 推荐阅读列表
@@ -92,16 +93,18 @@ const getPageList = () => {
   const params = {
     sortField: 'publishedAt',
     sortDirection: 'desc',
-    ...pagination
+    // 统一分页参数：后端接收 current / size
+    current: pagination.currentPage,
+    size: pagination.size
   }
   getKnowledgeList(params).then(res => {
-    articleList.value = res.records
-    pagination.total = res.total
+    articleList.value = res.records || []
+    pagination.total = res.total || 0
   })
 }
-// 获取封面图片
+// 获取封面图片（相对路径，走 Vite 代理，避免写死服务器地址）
 const getImage = (url) => {
-  return url ? 'http://159.75.169.224:1235' + url : 'https://file.itndedu.com/psychology_ai.png'
+  return url ? fileBaseUrl + (url.startsWith('/') ? url : `/${url}`) : 'https://file.itndedu.com/psychology_ai.png'
 }
 const handleChange = (currentPage) => {
   pagination.currentPage = currentPage
@@ -116,7 +119,7 @@ onMounted(() => {
   const params = {
     sortField: 'readCount',
     sortDirection: 'desc',
-    currentPage: 1,
+    current: 1,
     size: 5
   }
   getPageList()

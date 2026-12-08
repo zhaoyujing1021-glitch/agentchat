@@ -1,15 +1,21 @@
 spring:
-  # 从本地私密文件读取敏感配置（API Key 等）
+  # 从本地私密文件读取敏感配置（API Key、数据库密码、JWT 密钥）
   # application-secret.yml 已被 .gitignore 忽略，不会上传到 GitHub
-  # 首次使用请复制 application-secret.yml.example 为 application-secret.yml 并填入 Key
-  # optional: 表示文件不存在时项目依然可以启动（例如刚 clone 下来还没配置）
+  # 首次使用请复制 application-secret.yml.example 为 application-secret.yml 并填入真实值
+  # 注意：optional 只表示导入本身不报错；缺少 DB_PASSWORD / JWT_SECRET 时启动仍会失败
   config:
     import: optional:classpath:application-secret.yml
+
+  # 文件上传大小限制（前端封面限制 5MB，这里留出余量）
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
 
   datasource:
     url: jdbc:mysql://localhost:3306/mental_health_assistant?useSSL=false&serverTimezone=UTC
     username: root
-    password: 123456
+    password: ${DB_PASSWORD}
 
   # AI 配置（非敏感部分；api-key 放在 application-secret.yml 中，不要写在这里）
   # 注意：base-url、model、api-key 必须来自同一家服务商
@@ -31,6 +37,12 @@ spring:
 # 服务器配置
 server:
   port: 1236
+
+# 本地上传目录（相对路径以启动时的工作目录为基准，即后端项目根目录下的 uploads/）
+# 对外通过 /files/** 静态映射访问
+app:
+  upload:
+    dir: uploads
 # SQL返回参数
 mybatis-plus:
   configuration:
@@ -38,7 +50,7 @@ mybatis-plus:
 
 # JWT配置
 jwt:
-  secret: MySecretKeyForJWT2025!@#$%^&*()_+SecureKeyHere
+  secret: ${JWT_SECRET}
   expiration: 86400000  # 24小时（毫秒）
   refresh-expiration: 604800000  # 7天（毫秒）
   header: Authorization  # token头部名称

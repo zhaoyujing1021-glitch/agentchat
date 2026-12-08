@@ -22,7 +22,11 @@
             </el-table-column>
 
             <el-table-column prop="messageCount" label="消息数" width="100" />
-            <el-table-column prop="lastMessageTime" label="时间" width="180" />
+            <el-table-column label="时间" width="180">
+                <template #default="scope">
+                    {{ formatDateTime(scope.row.lastMessageTime || scope.row.startedAt) }}
+                </template>
+            </el-table-column>
             <el-table-column label="操作" width="100" fixed="right">
                 <template #default="scope">
                     <el-button type="primary" text @click="viewSessionDetail(scope.row)">详情</el-button>
@@ -40,7 +44,7 @@
                     </div>
                     <div class="detail-row">
                         <div class="detail-label">开始时间：</div>
-                        <div class="detail-value">{{ sessionDetail.startedAt }}</div>
+                        <div class="detail-value">{{ formatDateTime(sessionDetail.startedAt) }}</div>
                     </div>
                     <div class="detail-row">
                         <div class="detail-label">消息数：</div>
@@ -56,7 +60,7 @@
                             :class="message.senderType === 1 ? 'user-message' : 'ai-message'">
                             <div class="message-header-info">
                                 <span class="sender">{{ message.senderType === 1 ? '用户' : 'AI助手' }}</span>
-                                <span class="time">{{ message.createdAt }}</span>
+                                <span class="time">{{ formatDateTime(message.createdAt) }}</span>
                             </div>
                             <div class="message-content">{{ message.content }}</div>
                         </div>
@@ -74,6 +78,7 @@
 import { onMounted, ref, reactive } from 'vue'
 import PageHead from '@/components/PageHead.vue'
 import { getConsultationPage, getSessionDetail } from '@/api/admin'
+import { formatDateTime } from '@/utils/format'
 
 const tableData = ref([])
 
@@ -120,16 +125,16 @@ const handleChange = (page) => {
 
 const handleSearch = (formData = {}) => {
     currentFormData.value = formData
+    // 后端 MyBatis-Plus 接收 current / size，这里显式映射，避免把 currentPage 直接透传
     const params = {
-        ...pagination,
+        current: pagination.currentPage,
+        size: pagination.size,
         ...formData
     }
-    // 修复点：确保参数正确传入并在 then 中正确接收 res
     getConsultationPage(params).then(res => {
-        console.log('API 返回完整数据:', res)
         const { records, total } = res
-        tableData.value = records
-        pagination.total = total
+        tableData.value = records || []
+        pagination.total = total || 0
     })
 }
 

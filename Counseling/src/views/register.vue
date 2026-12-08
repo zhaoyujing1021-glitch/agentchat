@@ -78,17 +78,18 @@ const submitForm = async (formEl) => {
   if (!formEl) return
   formEl.validate(async (valid) => {
     if (!valid) return
-    register(formData).then(({ data }) => {
-      console.log(data)
-      if (!data) {
+    // 统一响应拦截器已剥掉 Result 外壳：成功即拿到 UserDetailResponseDTO
+    // 失败会由拦截器统一提示并 reject，这里只需处理成功回调
+    register(formData)
+      .then(() => {
         ElMessage.success('注册成功')
         // 注册成功后跳转到登录页
         router.push('/auth/login')
-      }
-      if (data.code === "BUSINESS_ERROR") {
-        ElMessage.error(data.message)
-      }
-    })
+      })
+      .catch((err) => {
+        // 错误提示已由 request.js 统一处理，此处仅兜底，避免未捕获的 rejection
+        console.warn('注册失败：', err)
+      })
   })
 }
 </script>

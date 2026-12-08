@@ -1,6 +1,8 @@
 package org.example.counseling_backend.common.service;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import org.example.counseling_backend.DTO.response.ConsultationMessageResponseDTO;
 import org.example.counseling_backend.entity.ConsultationMessage;
@@ -42,6 +44,22 @@ public class ConsultationMessageService {
         // 插入数据库
         consultationMessageMapper.insert(message);
         return message;
+    }
+
+    /**
+     * 查询某个会话下的全部历史消息，按时间正序返回（前端直接按顺序渲染对话）。
+     *
+     * @param sessionId 数据库会话主键
+     * @return 按 created_at、id 升序排列的消息列表
+     */
+    public List<ConsultationMessageResponseDTO> listBySessionIdAsc(Long sessionId) {
+        LambdaQueryWrapper<ConsultationMessage> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(ConsultationMessage::getSessionId, sessionId)
+                .orderByAsc(ConsultationMessage::getCreatedAt)
+                .orderByAsc(ConsultationMessage::getId);
+        return consultationMessageMapper.selectList(queryWrapper).stream()
+                .map(this::convertToResponseDTO)
+                .collect(Collectors.toList());
     }
 
     /**

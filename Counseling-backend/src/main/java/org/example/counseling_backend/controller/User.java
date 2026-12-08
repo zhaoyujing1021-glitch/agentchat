@@ -38,6 +38,18 @@ public class User {
     return Result.ok(result);
   }
 
+  /**
+   * 退出登录。
+   * <p>
+   * JWT 是无状态的，服务端没有会话需要销毁，这里只需返回成功；
+   * 真正的登出由前端清理 localStorage 中的 token / userInfo 完成。
+   * </p>
+   */
+  @PostMapping("/logout")
+  public Result<Void> logout() {
+    return Result.ok();
+  }
+
   // 获取当前登录用户信息（需要携带 token）
   @GetMapping("/current")
   public Result<UserLoginResponseDTO> getCurrentUser(

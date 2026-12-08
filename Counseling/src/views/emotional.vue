@@ -3,7 +3,7 @@
         <PageHead title="情绪日志" />
         <TableSearch :formItem="formItem" @search="handleSearch" />
         <el-table :data="tableData" style="width: 100%">
-            <el-table-column prop="id" label="用户ID" width="80" />
+            <el-table-column prop="userId" label="用户ID" width="80" />
             <el-table-column label="会话ID" width="80">
                 <template #default="scope">
                     <el-avatar>{{ scope.row.nickname }}</el-avatar>
@@ -127,8 +127,8 @@
             <div class="detail-section">
                 <h4>时间信息</h4>
                 <el-descriptions :column="2" border>
-                    <el-descriptions-item label="创建时间">{{ currentDetail.createdAt }}</el-descriptions-item>
-                    <el-descriptions-item label="更新时间">{{ currentDetail.updatedAt }}</el-descriptions-item>
+                    <el-descriptions-item label="创建时间">{{ formatDateTime(currentDetail.createdAt) }}</el-descriptions-item>
+                    <el-descriptions-item label="更新时间">{{ formatDateTime(currentDetail.updatedAt) }}</el-descriptions-item>
                 </el-descriptions>
             </div>
             <template #footer>
@@ -143,6 +143,7 @@ import { ref, reactive, onMounted } from 'vue'
 import PageHead from '@/components/PageHead.vue'
 import TableSearch from '@/components/TableSearch.vue'
 import { getEmotionalPage, deleteEmotional } from '@/api/admin'
+import { formatDateTime } from '@/utils/format'
 import { ElMessageBox } from 'element-plus'
 
 const formItem = [
