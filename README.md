@@ -8,7 +8,7 @@
 - JavaScript Visualization
   - Echart https://echarts.apache.org/zh/index.html
   
-起動：npm dev run
+起動：npm run dev
 
 ## バックエンド
 
